@@ -5,8 +5,7 @@ import re
 import urllib.request
 import tempfile
 import os
-import whisper
-import torch
+from faster_whisper import WhisperModel
 import threading
 import sys
 
@@ -28,9 +27,7 @@ class RedirectText:
 # =========================
 # GLOBAL MODEL
 # =========================
-device = "cuda" if torch.cuda.is_available() else "cpu"
 model = None
-
 
 # =========================
 # LOAD MODEL (BACKGROUND)
@@ -39,7 +36,7 @@ def load_model():
     global model
     print("🔄 Loading Whisper model (medium)...")
     try:
-        model = whisper.load_model("medium", device=device)
+        model = WhisperModel("medium", device="auto", compute_type="int8")
         print("✅ Model siap digunakan\n")
     except Exception as e:
         print(f"❌ Gagal load model: {e}\n")
@@ -99,16 +96,15 @@ def transcribe_from_url(video_url, save_path):
 
         print("🧠 Mulai transcribe...\n")
 
-        result = model.transcribe(
+        segments, info = model.transcribe(
             temp_path,
             language="id",
             task="transcribe",
-            fp16=False,
             temperature=0,
-            verbose=True
+            beam_size=5
         )
 
-        text = result["text"].strip()
+        text = " ".join([seg.text for seg in segments]).strip()
         sentences = re.split(r'(?<=[.!?]) +', text)
 
         with open(save_path, "w", encoding="utf-8") as f:
